@@ -545,7 +545,7 @@ async function renderAutoTests(){
         <span class="badge">Available</span><span>📄</span></div>
       <h3>${esc(prettyName(f))}</h3>
       <p class="muted" style="font-size:.9rem">🎧 Listening · 🔤 Lexico-Grammar · 📖 Reading · ✍️ Writing</p>
-      <div class="actions"><button onclick="window.open(${JSON.stringify(encodeURI(f))},'_blank')">🎯 Open test</button></div>
+      <div class="actions"><button data-f="${esc(f)}" onclick="window.open(encodeURI(this.dataset.f),'_blank')">🎯 Open test</button></div>
     </div>`).join('') || '<p class="muted">Chưa có file .html nào khác trong repo.</p>';
 }
 
