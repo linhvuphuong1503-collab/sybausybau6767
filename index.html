@@ -247,6 +247,12 @@ code{background:#edf3fc;padding:2px 6px;border-radius:6px;color:#29466f}
       <p class="lead">Select a complete paper or focus on specific sections at your own pace.</p></div>
     </div>
     <div class="grid" id="testGrid"></div>
+    <div style="margin-top:34px">
+      <div class="eyebrow">Auto library</div>
+      <h2 style="margin:4px 0 6px">Đề mới tự động cập nhật</h2>
+      <p class="lead" id="autoNote">Mọi file .html bạn upload thêm vào repo sẽ tự xuất hiện ở đây.</p>
+    </div>
+    <div class="grid" id="autoGrid"></div>
   </div>
 </section>
 
@@ -488,6 +494,62 @@ async function requestAIFeedback(){
   }
 }
 
+
+/* ===== AUTO-DISCOVERY: chỉ cần upload file .html vào repo là tự có thẻ bài test ===== */
+// Nếu dùng tên miền riêng (không phải *.github.io) hãy điền 'ten-github/ten-repo' vào dòng dưới:
+const GITHUB_REPO = '';
+const IGNORE_FILES = ['index.html','404.html'];
+// Danh sách dự phòng (dùng khi mở file trực tiếp / GitHub API tạm hết lượt)
+const KNOWN_EXTRA = Array.from({length:17},(_,i)=>'HSG_De'+String(i+1).padStart(2,'0')+'.html');
+
+function repoFromLocation(){
+  if(GITHUB_REPO) return GITHUB_REPO;
+  const h = location.hostname, m = h.match(/^([^.]+)\.github\.io$/);
+  if(!m) return null;
+  const seg = location.pathname.split('/').filter(Boolean)[0];
+  const repo = (seg && !/\.html?$/i.test(seg)) ? seg : (m[1] + '.github.io');
+  return m[1] + '/' + repo;
+}
+function prettyName(file){
+  let n = file.replace(/\.html?$/i,'').replace(/_/g,' ').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/\s+/g,' ').trim();
+  return n.replace(/^HSG De /i,'HSG · Đề ');
+}
+async function discoverFiles(){
+  const repo = repoFromLocation();
+  if(repo){
+    try{
+      const r = await fetch('https://api.github.com/repos/'+repo+'/contents/', {headers:{'Accept':'application/vnd.github+json'}});
+      if(r.ok){
+        const arr = await r.json();
+        const files = arr.filter(x=>x.type==='file' && /\.html?$/i.test(x.name) && !IGNORE_FILES.includes(x.name.toLowerCase())).map(x=>x.name);
+        try{ localStorage.setItem('NEC_AUTO_FILES', JSON.stringify({t:Date.now(), files})) }catch(e){}
+        return {files, source:'github'};
+      }
+    }catch(e){}
+    try{ const c = JSON.parse(localStorage.getItem('NEC_AUTO_FILES')||'null'); if(c&&c.files) return {files:c.files, source:'cache'} }catch(e){}
+  }
+  return {files:KNOWN_EXTRA, source:'fallback'};
+}
+async function renderAutoTests(){
+  const grid = document.getElementById('autoGrid'); if(!grid) return;
+  const legacy = new Set(TESTS.filter(t=>t.file).map(t=>t.file.toLowerCase()));
+  const {files, source} = await discoverFiles();
+  const list = files.filter(f=>!legacy.has(f.toLowerCase()))
+                    .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  const note = document.getElementById('autoNote');
+  if(note) note.textContent = source==='github' ? 'Đã quét repo GitHub: '+list.length+' đề. File mới upload sẽ tự xuất hiện sau khi tải lại trang.'
+    : source==='cache' ? 'Hiển thị danh sách đã lưu từ lần quét trước (GitHub API tạm thời không phản hồi).'
+    : 'Đang dùng danh sách dự phòng (không quét được GitHub). Trên GitHub Pages danh sách sẽ tự cập nhật.';
+  grid.innerHTML = list.map(f => `<div class="testcard">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+        <span class="badge">Available</span><span>📄</span></div>
+      <h3>${esc(prettyName(f))}</h3>
+      <p class="muted" style="font-size:.9rem">🎧 Listening · 🔤 Lexico-Grammar · 📖 Reading · ✍️ Writing</p>
+      <div class="actions"><button onclick="window.open(${JSON.stringify(encodeURI(f))},'_blank')">🎯 Open test</button></div>
+    </div>`).join('') || '<p class="muted">Chưa có file .html nào khác trong repo.</p>';
+}
+
 renderTests();
+renderAutoTests();
 loadWritingTasks();
 </script></body></html>
